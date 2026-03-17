@@ -1,0 +1,1086 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VisionEdge — AI P2P Streamer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #050810;
+      --surface: #0d1120;
+      --surface2: #141928;
+      --border: rgba(99, 179, 237, 0.15);
+      --accent: #63b3ed;
+      --accent2: #9f7aea;
+      --green: #68d391;
+      --red: #fc8181;
+      --amber: #f6ad55;
+      --text: #e8f0fe;
+      --muted: #6b7a99;
+      --mono: 'Space Mono', monospace;
+      --sans: 'Syne', sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* === GRID NOISE BG === */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(99,179,237,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(99,179,237,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* === HEADER === */
+    header {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1.2rem 2rem;
+      border-bottom: 1px solid var(--border);
+      background: rgba(5, 8, 16, 0.85);
+      backdrop-filter: blur(12px);
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo-icon {
+      width: 36px; height: 36px;
+      border: 1.5px solid var(--accent);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .logo-icon::before {
+      content: '';
+      position: absolute;
+      width: 14px; height: 14px;
+      background: var(--accent);
+      border-radius: 50%;
+      animation: pulse-dot 2s infinite;
+    }
+
+    @keyframes pulse-dot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.3); opacity: 0.5; }
+    }
+
+    .logo-text {
+      font-size: 1.1rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .logo-text span { color: var(--accent); }
+
+    .header-badge {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      padding: 4px 10px;
+      background: rgba(99,179,237,0.1);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      color: var(--accent);
+      letter-spacing: 0.08em;
+    }
+
+    /* === MAIN LAYOUT === */
+    main {
+      position: relative;
+      z-index: 1;
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 2rem;
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      grid-template-rows: auto auto;
+      gap: 1.5rem;
+    }
+
+    /* === VIDEO SECTION === */
+    .video-section {
+      grid-column: 1;
+      grid-row: 1 / 3;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .video-label {
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      color: var(--muted);
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+    }
+
+    .video-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+
+    .video-card {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      aspect-ratio: 16/9;
+    }
+
+    .video-card::after {
+      content: attr(data-label);
+      position: absolute;
+      top: 10px; left: 10px;
+      font-family: var(--mono);
+      font-size: 0.6rem;
+      letter-spacing: 0.1em;
+      background: rgba(5, 8, 16, 0.7);
+      padding: 3px 8px;
+      border-radius: 4px;
+      color: var(--muted);
+      text-transform: uppercase;
+      backdrop-filter: blur(4px);
+    }
+
+    .video-card.local::after { color: var(--accent); }
+    .video-card.remote::after { color: var(--accent2); }
+
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .video-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 8px;
+      background: var(--surface);
+    }
+
+    .video-overlay svg {
+      width: 40px; height: 40px;
+      opacity: 0.2;
+    }
+
+    .video-overlay p {
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+
+    /* AI modules indicator bars */
+    .ai-modules-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .ai-pill {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      padding: 4px 10px;
+      border-radius: 20px;
+      border: 1px solid;
+      transition: all 0.3s;
+    }
+
+    .ai-pill.active {
+      background: rgba(104, 211, 145, 0.1);
+      border-color: rgba(104, 211, 145, 0.3);
+      color: var(--green);
+    }
+    .ai-pill.inactive {
+      background: rgba(107, 122, 153, 0.08);
+      border-color: rgba(107, 122, 153, 0.2);
+      color: var(--muted);
+    }
+
+    .ai-pill-dot {
+      width: 5px; height: 5px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    .ai-pill.active .ai-pill-dot { animation: blink 1.2s infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    /* === SIDEBAR === */
+    .sidebar {
+      grid-column: 2;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    /* === CARDS === */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+    }
+
+    .card-title {
+      font-size: 0.7rem;
+      font-family: var(--mono);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 1rem;
+    }
+
+    /* === CONNECTION PANEL === */
+    .conn-form {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    label {
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-family: var(--mono);
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    input[type="text"], textarea {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      padding: 8px 10px;
+      outline: none;
+      transition: border-color 0.2s;
+      resize: vertical;
+    }
+
+    input[type="text"]:focus, textarea:focus {
+      border-color: var(--accent);
+    }
+
+    textarea { min-height: 70px; font-size: 0.65rem; }
+
+    /* === BUTTONS === */
+    .btn {
+      width: 100%;
+      padding: 10px;
+      border-radius: 8px;
+      border: none;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn:active { transform: scale(0.98); }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #050810;
+      font-weight: 700;
+    }
+    .btn-primary:hover { background: #90cdf4; }
+
+    .btn-danger {
+      background: rgba(252,129,129,0.12);
+      color: var(--red);
+      border: 1px solid rgba(252,129,129,0.3);
+    }
+    .btn-danger:hover { background: rgba(252,129,129,0.2); }
+
+    .btn-secondary {
+      background: var(--surface2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+
+    .btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* === STATUS INDICATOR === */
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .status-row:last-child { border-bottom: none; }
+
+    .status-key {
+      font-size: 0.68rem;
+      font-family: var(--mono);
+      color: var(--muted);
+    }
+
+    .status-val {
+      font-size: 0.72rem;
+      font-family: var(--mono);
+      color: var(--text);
+    }
+
+    .dot {
+      display: inline-block;
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      margin-right: 5px;
+    }
+    .dot.green { background: var(--green); box-shadow: 0 0 6px var(--green); }
+    .dot.red   { background: var(--red);   box-shadow: 0 0 6px var(--red); }
+    .dot.amber { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
+    .dot.gray  { background: var(--muted); }
+
+    /* === STATS GRID === */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .stat-cell {
+      background: var(--surface2);
+      border-radius: 8px;
+      padding: 10px;
+      border: 1px solid var(--border);
+    }
+
+    .stat-cell-label {
+      font-size: 0.6rem;
+      font-family: var(--mono);
+      color: var(--muted);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .stat-cell-val {
+      font-size: 1.1rem;
+      font-weight: 800;
+      color: var(--accent);
+      font-family: var(--mono);
+    }
+
+    /* === LOG PANEL === */
+    .log-panel {
+      font-family: var(--mono);
+      font-size: 0.63rem;
+      line-height: 1.7;
+      color: var(--muted);
+      max-height: 130px;
+      overflow-y: auto;
+    }
+
+    .log-panel::-webkit-scrollbar { width: 3px; }
+    .log-panel::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .log-line { display: flex; gap: 8px; }
+    .log-time { color: #3a4a6b; flex-shrink: 0; }
+    .log-line.info .log-msg { color: var(--accent); }
+    .log-line.success .log-msg { color: var(--green); }
+    .log-line.error .log-msg { color: var(--red); }
+    .log-line.warn .log-msg { color: var(--amber); }
+
+    /* === MODULES TOGGLE === */
+    .module-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .module-row:last-child { border-bottom: none; }
+
+    .module-name {
+      font-size: 0.72rem;
+      font-family: var(--mono);
+      color: var(--text);
+    }
+
+    .module-desc {
+      font-size: 0.6rem;
+      color: var(--muted);
+      margin-top: 1px;
+    }
+
+    .toggle {
+      position: relative;
+      width: 34px; height: 18px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .toggle input { opacity: 0; width: 0; height: 0; }
+
+    .toggle-track {
+      position: absolute;
+      inset: 0;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      transition: 0.2s;
+    }
+
+    .toggle-thumb {
+      position: absolute;
+      width: 12px; height: 12px;
+      background: var(--muted);
+      border-radius: 50%;
+      top: 2px; left: 2px;
+      transition: 0.2s;
+    }
+
+    .toggle input:checked + .toggle-track { background: rgba(99,179,237,0.2); border-color: var(--accent); }
+    .toggle input:checked ~ .toggle-thumb { transform: translateX(16px); background: var(--accent); }
+
+    /* === RESPONSIVE === */
+    @media (max-width: 900px) {
+      main { grid-template-columns: 1fr; grid-template-rows: auto; }
+      .video-section { grid-column: 1; grid-row: 1; }
+      .sidebar { grid-column: 1; }
+      .video-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon"></div>
+    <span class="logo-text">Vision<span>Edge</span></span>
+  </div>
+  <span class="header-badge">WEBRTC CLIENT v1.0</span>
+</header>
+
+<main>
+  <!-- ===== VIDEO SECTION ===== -->
+  <section class="video-section">
+    <span class="video-label">// flux vidéo</span>
+
+    <div class="video-grid">
+      <!-- LOCAL -->
+      <div class="video-card local" data-label="LOCAL · WEBCAM">
+        <video id="localVideo" autoplay muted playsinline></video>
+        <div class="video-overlay" id="localOverlay">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M15 10l4.553-2.069A1 1 0 0121 8.87v6.26a1 1 0 01-1.447.899L15 14M3 8a2 2 0 012-2h10a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V8z"/>
+          </svg>
+          <p>Caméra inactive</p>
+        </div>
+      </div>
+
+      <!-- REMOTE / AI PROCESSED -->
+      <div class="video-card remote" data-label="REMOTE · AI PROXY">
+        <video id="remoteVideo" autoplay playsinline></video>
+        <div class="video-overlay" id="remoteOverlay">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/>
+          </svg>
+          <p>En attente du serveur AI</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI modules status pills -->
+    <div class="ai-modules-bar">
+      <div class="ai-pill inactive" id="pill-privacy">
+        <div class="ai-pill-dot"></div>PRIVACY MASK
+      </div>
+      <div class="ai-pill inactive" id="pill-gesture">
+        <div class="ai-pill-dot"></div>GESTURE AUG
+      </div>
+      <div class="ai-pill inactive" id="pill-bandwidth">
+        <div class="ai-pill-dot"></div>BANDWIDTH OPT
+      </div>
+      <div class="ai-pill inactive" id="pill-conn">
+        <div class="ai-pill-dot"></div>P2P CONNECTED
+      </div>
+    </div>
+
+    <!-- Live Stats Grid -->
+    <div class="card">
+      <div class="card-title">// stats en direct</div>
+      <div class="stats-grid">
+        <div class="stat-cell">
+          <div class="stat-cell-label">FPS</div>
+          <div class="stat-cell-val" id="stat-fps">—</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-cell-label">BITRATE</div>
+          <div class="stat-cell-val" id="stat-bitrate">—</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-cell-label">LATENCE</div>
+          <div class="stat-cell-val" id="stat-latency">—</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-cell-label">PAQUETS PERDUS</div>
+          <div class="stat-cell-val" id="stat-packets">—</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== SIDEBAR ===== -->
+  <aside class="sidebar">
+
+    <!-- CONNECTION PANEL -->
+    <div class="card">
+      <div class="card-title">// connexion serveur</div>
+      <div class="conn-form">
+        <div>
+          <label for="serverUrl">URL DU SERVEUR AI</label>
+          <input type="text" id="serverUrl" value="http://localhost:8080/offer" placeholder="http://localhost:8080/offer" />
+        </div>
+
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-primary" id="btnStart">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            DÉMARRER
+          </button>
+          <button class="btn btn-danger" id="btnStop" disabled>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12"/></svg>
+            STOP
+          </button>
+        </div>
+
+        <!-- SDP Exchange -->
+        <details style="margin-top:4px;">
+          <summary style="font-family:var(--mono);font-size:0.65rem;color:var(--muted);cursor:pointer;letter-spacing:0.08em;">
+            SDP OFFER / ANSWER (DEBUG)
+          </summary>
+          <div style="margin-top:8px;display:flex;flex-direction:column;gap:8px;">
+            <div>
+              <label>SDP OFFER GÉNÉRÉ</label>
+              <textarea id="sdpOffer" readonly placeholder="Sera généré automatiquement..."></textarea>
+            </div>
+            <div>
+              <label>SDP ANSWER (MANUEL)</label>
+              <textarea id="sdpAnswer" placeholder="Coller le SDP Answer ici si mode manuel..."></textarea>
+            </div>
+            <button class="btn btn-secondary" id="btnApplySdp" disabled>
+              APPLIQUER ANSWER
+            </button>
+          </div>
+        </details>
+      </div>
+    </div>
+
+    <!-- CONNECTION STATUS -->
+    <div class="card">
+      <div class="card-title">// état de la connexion</div>
+      <div class="status-row">
+        <span class="status-key">ICE</span>
+        <span class="status-val"><span class="dot gray" id="dot-ice"></span><span id="val-ice">new</span></span>
+      </div>
+      <div class="status-row">
+        <span class="status-key">SIGNALING</span>
+        <span class="status-val"><span class="dot gray" id="dot-sig"></span><span id="val-sig">stable</span></span>
+      </div>
+      <div class="status-row">
+        <span class="status-key">CONNEXION</span>
+        <span class="status-val"><span class="dot gray" id="dot-conn"></span><span id="val-conn">fermée</span></span>
+      </div>
+      <div class="status-row">
+        <span class="status-key">PISTE VIDÉO</span>
+        <span class="status-val"><span class="dot gray" id="dot-track"></span><span id="val-track">—</span></span>
+      </div>
+      <div class="status-row">
+        <span class="status-key">CODEC</span>
+        <span class="status-val" id="val-codec">—</span>
+      </div>
+    </div>
+
+    <!-- AI MODULES TOGGLE -->
+    <div class="card">
+      <div class="card-title">// modules ai</div>
+
+      <div class="module-row">
+        <div>
+          <div class="module-name">Privacy Masking</div>
+          <div class="module-desc">Floutage visages (YOLO / MediaPipe)</div>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="mod-privacy" checked />
+          <div class="toggle-track"></div>
+          <div class="toggle-thumb"></div>
+        </label>
+      </div>
+
+      <div class="module-row">
+        <div>
+          <div class="module-name">Gesture Streamer</div>
+          <div class="module-desc">Dessin dans l'air (MediaPipe Hands)</div>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="mod-gesture" checked />
+          <div class="toggle-track"></div>
+          <div class="toggle-thumb"></div>
+        </label>
+      </div>
+
+      <div class="module-row">
+        <div>
+          <div class="module-name">Bandwidth Optimizer</div>
+          <div class="module-desc">Ajustement bitrate / framerate auto</div>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="mod-bandwidth" checked />
+          <div class="toggle-track"></div>
+          <div class="toggle-thumb"></div>
+        </label>
+      </div>
+    </div>
+
+    <!-- LOG PANEL -->
+    <div class="card">
+      <div class="card-title">// journal système</div>
+      <div class="log-panel" id="logPanel"></div>
+    </div>
+
+  </aside>
+</main>
+
+<script>
+// =====================================================
+//  VisionEdge — WebRTC Client (Personne 1)
+//  Gère : capture webcam, création PeerConnection,
+//  signaling HTTP (offer/answer), affichage flux retour
+// =====================================================
+
+let pc = null;          // RTCPeerConnection
+let localStream = null; // MediaStream webcam
+let statsInterval = null;
+let prevStats = {};
+
+const $ = id => document.getElementById(id);
+
+// ---- DOM refs ----
+const localVideo   = $('localVideo');
+const remoteVideo  = $('remoteVideo');
+const localOverlay = $('localOverlay');
+const remoteOverlay= $('remoteOverlay');
+const btnStart     = $('btnStart');
+const btnStop      = $('btnStop');
+const btnApplySdp  = $('btnApplySdp');
+const logPanel     = $('logPanel');
+
+// =====================================================
+// LOGGING
+// =====================================================
+function log(msg, type = 'info') {
+  const now = new Date();
+  const t = now.toTimeString().slice(0,8);
+  const line = document.createElement('div');
+  line.className = `log-line ${type}`;
+  line.innerHTML = `<span class="log-time">${t}</span><span class="log-msg">${msg}</span>`;
+  logPanel.appendChild(line);
+  logPanel.scrollTop = logPanel.scrollHeight;
+}
+
+// =====================================================
+// STATUS HELPERS
+// =====================================================
+function setDot(id, color) {
+  const el = $(id);
+  el.className = `dot ${color}`;
+}
+
+function updateConnectionStatus(pc) {
+  const iceState  = pc.iceConnectionState;
+  const sigState  = pc.signalingState;
+  const connState = pc.connectionState;
+
+  const iceColor  = { connected:'green', completed:'green', failed:'red', disconnected:'amber', checking:'amber' }[iceState]  || 'gray';
+  const connColor = { connected:'green', failed:'red', disconnected:'amber', connecting:'amber' }[connState] || 'gray';
+
+  setDot('dot-ice',  iceColor);
+  setDot('dot-sig',  sigState === 'stable' ? 'green' : 'amber');
+  setDot('dot-conn', connColor);
+  $('val-ice').textContent  = iceState;
+  $('val-sig').textContent  = sigState;
+  $('val-conn').textContent = connState;
+
+  // Update P2P pill
+  if (connState === 'connected') {
+    $('pill-conn').className = 'ai-pill active';
+  } else {
+    $('pill-conn').className = 'ai-pill inactive';
+  }
+}
+
+// =====================================================
+// MODULE TOGGLES → sends preference to server via DataChannel
+// =====================================================
+let dataChannel = null;
+
+function sendModulePrefs() {
+  if (!dataChannel || dataChannel.readyState !== 'open') return;
+  const prefs = {
+    type: 'module_prefs',
+    privacy:   $('mod-privacy').checked,
+    gesture:   $('mod-gesture').checked,
+    bandwidth: $('mod-bandwidth').checked,
+  };
+  dataChannel.send(JSON.stringify(prefs));
+  log('Préférences modules envoyées au serveur', 'info');
+}
+
+['mod-privacy','mod-gesture','mod-bandwidth'].forEach(id => {
+  $(id).addEventListener('change', () => {
+    sendModulePrefs();
+    updateAiPills();
+  });
+});
+
+function updateAiPills() {
+  // Only show as active if PC is connected
+  const connected = pc && pc.connectionState === 'connected';
+  $('pill-privacy').className   = 'ai-pill ' + (connected && $('mod-privacy').checked  ? 'active' : 'inactive');
+  $('pill-gesture').className   = 'ai-pill ' + (connected && $('mod-gesture').checked  ? 'active' : 'inactive');
+  $('pill-bandwidth').className = 'ai-pill ' + (connected && $('mod-bandwidth').checked? 'active' : 'inactive');
+}
+
+// =====================================================
+// WEBCAM CAPTURE
+// =====================================================
+async function startCamera() {
+  try {
+    localStream = await navigator.mediaDevices.getUserMedia({
+      video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
+      audio: false,
+    });
+    localVideo.srcObject = localStream;
+    localOverlay.style.display = 'none';
+    log('Webcam capturée : ' + localStream.getVideoTracks()[0].label, 'success');
+    return true;
+  } catch (err) {
+    log('Erreur webcam : ' + err.message, 'error');
+    return false;
+  }
+}
+
+// =====================================================
+// WEBRTC PEER CONNECTION
+// =====================================================
+function createPeerConnection() {
+  const config = {
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' },
+    ],
+  };
+
+  pc = new RTCPeerConnection(config);
+  log('RTCPeerConnection créée', 'info');
+
+  // ---- DataChannel for module control ----
+  dataChannel = pc.createDataChannel('control', { ordered: true });
+  dataChannel.onopen  = () => { log('DataChannel ouvert', 'success'); sendModulePrefs(); };
+  dataChannel.onclose = () => log('DataChannel fermé', 'warn');
+  dataChannel.onmessage = e => handleServerMessage(JSON.parse(e.data));
+
+  // ---- Add local tracks ----
+  localStream.getTracks().forEach(track => {
+    pc.addTrack(track, localStream);
+    log('Piste ajoutée : ' + track.kind, 'info');
+  });
+
+  // ---- Remote stream ----
+  pc.ontrack = ({ streams }) => {
+    if (streams && streams[0]) {
+      remoteVideo.srcObject = streams[0];
+      remoteOverlay.style.display = 'none';
+      setDot('dot-track', 'green');
+      $('val-track').textContent = 'active';
+      log('Flux distant reçu du serveur AI', 'success');
+      updateAiPills();
+    }
+  };
+
+  // ---- ICE candidates ----
+  pc.onicecandidate = ({ candidate }) => {
+    if (candidate) log('Candidat ICE : ' + candidate.type, 'info');
+  };
+
+  pc.oniceconnectionstatechange = () => {
+    log('ICE state → ' + pc.iceConnectionState, 'info');
+    updateConnectionStatus(pc);
+  };
+
+  pc.onsignalingstatechange = () => {
+    log('Signaling → ' + pc.signalingState, 'info');
+    updateConnectionStatus(pc);
+  };
+
+  pc.onconnectionstatechange = () => {
+    log('Connexion → ' + pc.connectionState,
+      pc.connectionState === 'connected' ? 'success' :
+      pc.connectionState === 'failed'    ? 'error'   : 'info');
+    updateConnectionStatus(pc);
+    updateAiPills();
+
+    if (pc.connectionState === 'connected') startStatsPolling();
+    if (pc.connectionState === 'failed' || pc.connectionState === 'closed') stopStatsPolling();
+  };
+
+  return pc;
+}
+
+// =====================================================
+// SIGNALING : HTTP offer/answer (avec le Python server)
+// =====================================================
+async function doSignaling() {
+  const serverUrl = $('serverUrl').value.trim();
+
+  // Codec preferences : préférer VP8 (compatible aiortc Python)
+  const offer = await pc.createOffer({ offerToReceiveVideo: true });
+
+  // Reorder codecs to prefer VP8
+  offer.sdp = preferCodec(offer.sdp, 'VP8');
+
+  await pc.setLocalDescription(offer);
+  $('sdpOffer').value = offer.sdp;
+  log('SDP Offer créé, envoi au serveur...', 'info');
+
+  // Wait for ICE gathering (simple wait)
+  await new Promise(resolve => {
+    if (pc.iceGatheringState === 'complete') { resolve(); return; }
+    pc.addEventListener('icegatheringstatechange', () => {
+      if (pc.iceGatheringState === 'complete') resolve();
+    });
+    setTimeout(resolve, 3000); // fallback
+  });
+
+  // POST offer to Python server
+  try {
+    const resp = await fetch(serverUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sdp:  pc.localDescription.sdp,
+        type: pc.localDescription.type,
+        modules: {
+          privacy:   $('mod-privacy').checked,
+          gesture:   $('mod-gesture').checked,
+          bandwidth: $('mod-bandwidth').checked,
+        }
+      }),
+    });
+
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const answer = await resp.json();
+
+    await pc.setRemoteDescription(new RTCSessionDescription(answer));
+    log('SDP Answer reçu et appliqué', 'success');
+
+    // Codec info
+    const codec = getNegotiatedCodec(pc.remoteDescription.sdp);
+    $('val-codec').textContent = codec;
+
+  } catch (err) {
+    log('Erreur signaling : ' + err.message + ' — Vérifiez que le serveur Python tourne.', 'error');
+    throw err;
+  }
+}
+
+// =====================================================
+// MANUAL SDP (fallback / debug)
+// =====================================================
+btnApplySdp.addEventListener('click', async () => {
+  const sdpText = $('sdpAnswer').value.trim();
+  if (!sdpText || !pc) return;
+  try {
+    await pc.setRemoteDescription(new RTCSessionDescription({ type: 'answer', sdp: sdpText }));
+    log('SDP Answer manuel appliqué', 'success');
+  } catch (err) {
+    log('Erreur SDP manuel : ' + err.message, 'error');
+  }
+});
+
+// =====================================================
+// SERVER MESSAGES (via DataChannel)
+// =====================================================
+function handleServerMessage(msg) {
+  if (msg.type === 'stats') {
+    // Server can push bandwidth stats
+    if (msg.fps)     $('stat-fps').textContent     = msg.fps;
+    if (msg.bitrate) $('stat-bitrate').textContent = msg.bitrate + ' kbps';
+  }
+  if (msg.type === 'module_status') {
+    log('Serveur : ' + msg.message, 'info');
+  }
+}
+
+// =====================================================
+// LOCAL STATS POLLING (RTCPeerConnection.getStats)
+// =====================================================
+function startStatsPolling() {
+  if (statsInterval) return;
+  statsInterval = setInterval(async () => {
+    if (!pc) return;
+    try {
+      const stats = await pc.getStats();
+      stats.forEach(report => {
+        if (report.type === 'inbound-rtp' && report.mediaType === 'video') {
+          // FPS
+          const fps = report.framesPerSecond || report.framesDecoded;
+          if (fps !== undefined) $('stat-fps').textContent = Math.round(fps);
+
+          // Packet loss
+          const lost = report.packetsLost || 0;
+          $('stat-packets').textContent = lost;
+
+          // Bitrate
+          if (prevStats.bytesReceived !== undefined) {
+            const bitsPerSec = (report.bytesReceived - prevStats.bytesReceived) * 8;
+            $('stat-bitrate').textContent = Math.round(bitsPerSec / 1000) + ' kbps';
+          }
+          prevStats.bytesReceived = report.bytesReceived;
+        }
+        if (report.type === 'candidate-pair' && report.state === 'succeeded') {
+          const rtt = report.currentRoundTripTime;
+          if (rtt !== undefined) $('stat-latency').textContent = Math.round(rtt * 1000) + ' ms';
+        }
+      });
+      // Expose stats globally for Personne 5 (Bandwidth Optimizer)
+      window.__visionEdgeStats = {
+        fps:     $('stat-fps').textContent,
+        bitrate: $('stat-bitrate').textContent,
+        latency: $('stat-latency').textContent,
+        packets: $('stat-packets').textContent,
+      };
+    } catch(e) { /* ignore */ }
+  }, 1000);
+}
+
+function stopStatsPolling() {
+  clearInterval(statsInterval);
+  statsInterval = null;
+  ['stat-fps','stat-bitrate','stat-latency','stat-packets'].forEach(id => $(id).textContent = '—');
+}
+
+// =====================================================
+// CODEC UTILITIES
+// =====================================================
+function preferCodec(sdp, codec) {
+  const lines = sdp.split('\n');
+  const mLineIndex = lines.findIndex(l => l.startsWith('m=video'));
+  if (mLineIndex === -1) return sdp;
+  const codecPayloads = lines
+    .filter(l => l.includes('a=rtpmap') && l.toLowerCase().includes(codec.toLowerCase()))
+    .map(l => l.match(/a=rtpmap:(\d+)/)?.[1])
+    .filter(Boolean);
+  if (!codecPayloads.length) return sdp;
+  const mLine = lines[mLineIndex].trim().split(' ');
+  const rest   = mLine.slice(3).filter(p => !codecPayloads.includes(p));
+  lines[mLineIndex] = [...mLine.slice(0, 3), ...codecPayloads, ...rest].join(' ');
+  return lines.join('\n');
+}
+
+function getNegotiatedCodec(sdp) {
+  const m = sdp.match(/a=rtpmap:\d+ ([A-Z0-9]+)\//i);
+  return m ? m[1] : '—';
+}
+
+// =====================================================
+// START / STOP
+// =====================================================
+btnStart.addEventListener('click', async () => {
+  btnStart.disabled = true;
+  log('Démarrage de VisionEdge...', 'info');
+
+  const cameraOk = await startCamera();
+  if (!cameraOk) { btnStart.disabled = false; return; }
+
+  createPeerConnection();
+  btnApplySdp.disabled = false;
+
+  try {
+    await doSignaling();
+    btnStop.disabled = false;
+  } catch {
+    // Signaling failed — still allow manual SDP
+    log('Mode manuel disponible : collez le SDP Answer ci-dessous', 'warn');
+    btnStart.disabled = false;
+    btnStop.disabled  = false;
+  }
+});
+
+btnStop.addEventListener('click', () => {
+  if (pc) { pc.close(); pc = null; }
+  if (localStream) {
+    localStream.getTracks().forEach(t => t.stop());
+    localStream = null;
+  }
+  localVideo.srcObject  = null;
+  remoteVideo.srcObject = null;
+  localOverlay.style.display  = 'flex';
+  remoteOverlay.style.display = 'flex';
+  setDot('dot-ice','gray');  $('val-ice').textContent  = 'new';
+  setDot('dot-sig','gray');  $('val-sig').textContent  = 'stable';
+  setDot('dot-conn','gray'); $('val-conn').textContent = 'fermée';
+  setDot('dot-track','gray'); $('val-track').textContent = '—';
+  $('val-codec').textContent = '—';
+  $('sdpOffer').value = '';
+  stopStatsPolling();
+  updateAiPills();
+  btnStart.disabled  = false;
+  btnStop.disabled   = true;
+  btnApplySdp.disabled = true;
+  log('Session terminée.', 'warn');
+});
+
+// =====================================================
+// INIT
+// =====================================================
+log('VisionEdge WebRTC Client prêt', 'success');
+log('Cliquez DÉMARRER pour lancer la session', 'info');
+</script>
+</body>
+</html>
